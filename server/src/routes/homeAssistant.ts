@@ -135,11 +135,13 @@ homeAssistantRouter.post(
     const existing = findHaSettings(user.id);
 
     let token: string;
+    let usedSavedToken = false;
     if (input.token && input.token.length > 0) {
       token = input.token;
     } else if (existing) {
       if (!isSameHaEndpoint(input.baseUrl, existing.base_url)) throw tokenRequiredError();
       token = decryptSecret(existing.token_encrypted);
+      usedSavedToken = true;
     } else {
       throw badRequest("Erisim token'i gerekli");
     }
@@ -156,7 +158,10 @@ homeAssistantRouter.post(
         'Test bildirimi: baglanti calisiyor.',
       );
       sent = true;
-      if (existing) recordHaResult(user.id, null);
+      // Yeni/farkli bilgilerle yapilan test kayitli ayarin durumunu degistirmez.
+      if (existing && usedSavedToken && input.notifyTarget === existing.notify_target) {
+        recordHaResult(user.id, null);
+      }
     }
 
     res.json({ targets, testNotificationSent: sent });

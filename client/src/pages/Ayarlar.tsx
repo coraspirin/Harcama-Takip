@@ -9,6 +9,7 @@ import { Card, PageHeader } from '../components/ui/Card.tsx';
 import { formatDateTime } from '../lib/format.ts';
 import VeriYonetimiBolumu from './ayarlar/VeriYonetimiBolumu.tsx';
 import HomeAssistantBolumu from './ayarlar/HomeAssistantBolumu.tsx';
+import TelegramBolumu from './ayarlar/TelegramBolumu.tsx';
 
 export default function Ayarlar() {
   const { user, activeSessions, changePassword, logoutAll } = useAuth();
@@ -65,11 +66,23 @@ export default function Ayarlar() {
     <>
       <PageHeader
         title="Ayarlar"
-        description="Hesap bilgileri, veri yonetimi ve oturum guvenligi"
+        description="Hesap bilgileri, bildirim kanallari, veri yonetimi ve oturum guvenligi"
       />
 
       <div className="mb-6 space-y-6">
-        <HomeAssistantBolumu />
+        <section aria-labelledby="bildirim-kanallari-baslik">
+          <h2 id="bildirim-kanallari-baslik" className="text-base font-semibold text-slate-900">
+            Bildirim kanallari
+          </h2>
+          <p className="mb-3 mt-1 text-sm text-slate-500">
+            Uyarilar her zaman uygulama icindeki bildirim zilinde gorunur; bu kanallar istege bagli
+            ek iletim yollaridir.
+          </p>
+          <div className="grid items-start gap-6 lg:grid-cols-2">
+            <HomeAssistantBolumu />
+            <TelegramBolumu />
+          </div>
+        </section>
         <VeriYonetimiBolumu />
       </div>
 

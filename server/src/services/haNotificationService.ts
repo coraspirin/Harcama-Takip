@@ -81,6 +81,12 @@ async function haFetch(
     );
   }
 
+  if (response.status === 400) {
+    // Mesaja ozgu kalici red (gecersiz govde vb.); zamanlayici bu bildirimi atlar.
+    const body = (await response.text()).slice(0, 200);
+    throw new AppError(502, 'HA_BAD_REQUEST', `Home Assistant istegi reddetti (400): ${body}`);
+  }
+
   if (!response.ok) {
     const body = (await response.text()).slice(0, 200);
     throw new AppError(502, 'HA_ERROR', `Home Assistant hata dondu (${response.status}): ${body}`);

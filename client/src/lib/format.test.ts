@@ -158,6 +158,16 @@ describe('formatDateTime', () => {
     expect(formatDateTime('2026-07-22T11:30:00Z').replace(/\s/g, ' ')).toBe('22.07.2026 14:30');
   });
 
+  it('saat dilimsiz SQLite degerini UTC sayar', () => {
+    expect(formatDateTime('2026-07-22 11:30:00').replace(/\s/g, ' ')).toBe('22.07.2026 14:30');
+  });
+
+  it('offsetli degeri aynen yorumlar', () => {
+    expect(formatDateTime('2026-07-22T14:30:00+03:00').replace(/\s/g, ' ')).toBe(
+      '22.07.2026 14:30',
+    );
+  });
+
   it('bos girdide bos string doner', () => {
     expect(formatDateTime('')).toBe('');
   });

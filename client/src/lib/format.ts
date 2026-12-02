@@ -82,10 +82,13 @@ export function formatDate(iso: string): string {
   return `${d}.${m}.${y}`;
 }
 
+const NAIVE_UTC_RE = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
+
 /** ISO zaman damgasi -> "22.07.2026 14:30" */
 export function formatDateTime(iso: string): string {
   if (!iso) return '';
-  const dt = new Date(iso);
+  // SQLite datetime('now') saat dilimsiz UTC doner: 'YYYY-MM-DD HH:MM:SS'
+  const dt = new Date(NAIVE_UTC_RE.test(iso) ? `${iso.replace(' ', 'T')}Z` : iso);
   return new Intl.DateTimeFormat('tr-TR', {
     day: '2-digit',
     month: '2-digit',

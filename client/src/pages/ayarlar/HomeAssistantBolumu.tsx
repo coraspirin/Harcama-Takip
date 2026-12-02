@@ -111,6 +111,8 @@ export default function HomeAssistantBolumu() {
       setNotifyTarget('');
       setEnabled(false);
       setTargets([]);
+      // Eski kayit render'da kalirsa form yeniden dolar; once veriyi bosalt
+      settings.setData({ settings: null });
       setInitialized(false);
       setNotice('Home Assistant baglantisi kaldirildi.');
       await settings.reload();

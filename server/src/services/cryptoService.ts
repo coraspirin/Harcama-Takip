@@ -69,8 +69,7 @@ export function decryptSecret(payload: string): string {
     throw new AppError(
       500,
       'DECRYPT_FAILED',
-      'Saklanan gizli deger cozulemedi. ENCRYPTION_KEY degistirilmis olabilir; ' +
-        "bu durumda Home Assistant token'ini yeniden girmeniz gerekir.",
+      'Kayitli gizli anahtar cozulemedi. ENCRYPTION_KEY degistirilmis olabilir.',
     );
   }
 }

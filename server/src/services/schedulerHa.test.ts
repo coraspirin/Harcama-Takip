@@ -81,3 +81,80 @@ test('gonderim hatasi last_error olarak kalir; basarili kullanicida null yazilir
   assert.equal(findHaSettings(good)?.last_error, null);
   assert.equal(findHaSettings(idle)?.last_error, 'eski idle hata');
 });
+
+test('HA: 400 kalici hata -> mesaj atlanir, siradakiler gider, last_error dolu kalir', async () => {
+  getDb().prepare('UPDATE notifications SET sent_ha_at = datetime(\'now\') WHERE sent_ha_at IS NULL').run();
+  await createUserAndLogin(server, 'perm');
+  const id = userId('perm');
+  let calls = 0;
+  const s = http.createServer((_req, res) => {
+    calls++;
+    res.statusCode = calls === 2 ? 400 : 200;
+    res.end(calls === 2 ? 'bad' : '{}');
+  });
+  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
+  servers.push(s);
+  for (const k of ['a1', 'a2', 'a3']) {
+    createNotification(id, { type: 'reminder', title: k, body: 'g', dedupeKey: `perm-${k}` });
+  }
+  setup(id, (s.address() as AddressInfo).port);
+
+  assert.equal(await dispatchHomeAssistantNotifications(), 2);
+  assert.equal(calls, 3);
+  const unsent = getDb()
+    .prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND sent_ha_at IS NULL')
+    .get(id) as { n: number };
+  assert.equal(unsent.n, 0);
+  assert.ok(findHaSettings(id)?.last_error?.includes('atlandi'));
+});
+
+test('HA: kanal duzeyi hata (500) kuyrugu durdurur', async () => {
+  getDb().prepare('UPDATE notifications SET sent_ha_at = datetime(\'now\') WHERE sent_ha_at IS NULL').run();
+  await createUserAndLogin(server, 'chan');
+  const id = userId('chan');
+  for (const k of ['b1', 'b2']) {
+    createNotification(id, { type: 'reminder', title: k, body: 'g', dedupeKey: `chan-${k}` });
+  }
+  setup(id, failPort);
+  assert.equal(await dispatchHomeAssistantNotifications(), 0);
+  const unsent = getDb()
+    .prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND sent_ha_at IS NULL')
+    .get(id) as { n: number };
+  assert.equal(unsent.n, 2);
+  assert.ok(findHaSettings(id)?.last_error?.includes('500'));
+});
+
+test('HA: bir kullanicida beklenmeyen hata digerini atlatmaz; decrypt mesaji kanala ozel', async () => {
+  getDb().prepare('UPDATE notifications SET sent_ha_at = datetime(\'now\') WHERE sent_ha_at IS NULL').run();
+  await createUserAndLogin(server, 'isobad');
+  await createUserAndLogin(server, 'isogood');
+  await createUserAndLogin(server, 'isodec');
+  const bad = userId('isobad');
+  const good = userId('isogood');
+  const dec = userId('isodec');
+  for (const [id, k] of [[bad, 'x-bad'], [good, 'x-good']] as const) {
+    createNotification(id, { type: 'reminder', title: k, body: 'g', dedupeKey: k });
+  }
+  setup(bad, okPort);
+  setup(good, okPort);
+  setup(dec, okPort);
+  getDb().prepare('UPDATE ha_settings SET token_encrypted = ? WHERE user_id = ?').run('bozuk', dec);
+  getDb().exec(
+    `CREATE TRIGGER t_ha_iso BEFORE UPDATE OF sent_ha_at ON notifications
+     WHEN NEW.user_id = ${bad} BEGIN SELECT RAISE(ABORT, 'secret-token'); END`,
+  );
+  try {
+    assert.equal(await dispatchHomeAssistantNotifications(), 1);
+  } finally {
+    getDb().exec('DROP TRIGGER IF EXISTS t_ha_iso');
+  }
+  const sentGood = getDb()
+    .prepare('SELECT sent_ha_at AS s FROM notifications WHERE user_id = ?')
+    .get(good) as { s: string | null };
+  assert.ok(sentGood.s);
+  assert.equal(findHaSettings(bad)?.last_error, 'Beklenmeyen gonderim hatasi');
+  assert.equal(
+    findHaSettings(dec)?.last_error,
+    "Home Assistant token'i cozulemedi; ayarlardan yeniden girin",
+  );
+});

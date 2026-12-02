@@ -8,6 +8,7 @@ import { migration006Savings } from './006_savings.ts';
 import { migration007BillEndMonth } from './007_bill_end_month.ts';
 import { migration008ExcludeFromBudget } from './008_exclude_from_budget.ts';
 import { migration009AutoConfirm } from './009_auto_confirm.ts';
+import { migration010Telegram } from './010_telegram.ts';
 
 /**
  * Migration listesi. Yeni migration eklerken:
@@ -26,4 +27,5 @@ export const migrations: Migration[] = [
   migration007BillEndMonth,
   migration008ExcludeFromBudget,
   migration009AutoConfirm,
+  migration010Telegram,
 ];

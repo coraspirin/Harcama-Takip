@@ -25,6 +25,7 @@ test('basarili tarama: tek ozet satiri ve ok:true durumu', async () => {
     scan: () => result,
     purgeTokens: () => 9,
     dispatchHa: () => Promise.resolve(7),
+    dispatchTelegram: () => Promise.resolve(0),
   });
 
   assert.equal(info.mock.callCount(), 1);
@@ -54,6 +55,7 @@ test('HA hatasi: warn yazilir, ozet satiri yine yazilir, tarama ok sayilir', asy
     scan: () => result,
     purgeTokens: () => 0,
     dispatchHa: () => Promise.reject(new Error('HA kapali')),
+    dispatchTelegram: () => Promise.resolve(0),
   });
 
   assert.equal(warn.mock.callCount(), 1);

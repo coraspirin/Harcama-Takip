@@ -12,6 +12,7 @@ export type NotificationRow = {
   dedupe_key: string;
   read_at: string | null;
   sent_ha_at: string | null;
+  sent_telegram_at: string | null;
   created_at: string;
 };
 
@@ -100,4 +101,21 @@ export function listUnsentToHa(userId: number): NotificationRow[] {
 
 export function markSentToHa(id: number): void {
   getDb().prepare(`UPDATE notifications SET sent_ha_at = datetime('now') WHERE id = ?`).run(id);
+}
+
+/** Telegram'a iletilmemis uyarilar; yalnizca `since` (enabled_at) sonrasi olusanlar. */
+export function listUnsentToTelegram(userId: number, since: string): NotificationRow[] {
+  return getDb()
+    .prepare(
+      `SELECT * FROM notifications
+       WHERE user_id = ? AND sent_telegram_at IS NULL AND created_at >= ?
+       ORDER BY id`,
+    )
+    .all(userId, since) as NotificationRow[];
+}
+
+export function markSentToTelegram(id: number): void {
+  getDb()
+    .prepare(`UPDATE notifications SET sent_telegram_at = datetime('now') WHERE id = ?`)
+    .run(id);
 }

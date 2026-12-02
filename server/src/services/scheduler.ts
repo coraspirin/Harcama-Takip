@@ -2,7 +2,15 @@ import cron from 'node-cron';
 import { env } from '../config/env.ts';
 import { addDays, daysBetween, formatTR, todayIso } from '../lib/date.ts';
 import { formatTRY } from '../lib/money.ts';
-import { createNotification, listUnsentToHa, markSentToHa } from '../db/notifications.ts';
+import {
+  createNotification,
+  listUnsentToHa,
+  listUnsentToTelegram,
+  markSentToHa,
+  markSentToTelegram,
+} from '../db/notifications.ts';
+import { listEnabledTelegramSettings, recordTelegramResult } from '../db/telegramSettings.ts';
+import { sendTelegramMessage } from './telegramService.ts';
 import { listAllUpcomingOccurrences } from '../db/scheduled.ts';
 import { purgeExpiredTokens } from '../db/sessions.ts';
 import { listEnabledHaSettings, recordHaResult } from '../db/haSettings.ts';
@@ -10,6 +18,7 @@ import { autoConfirmDueOccurrences, extendAllBillHorizons } from './scheduledSer
 import { decryptSecret } from './cryptoService.ts';
 import { sendNotification } from './haNotificationService.ts';
 import { runInsightScan, type InsightResult } from './alertService.ts';
+import { AppError } from '../lib/errors.ts';
 import { logger } from '../lib/logger.ts';
 import { setLastScan } from './scanStatus.ts';
 
@@ -23,6 +32,25 @@ export type ScanResult = {
   insights: InsightResult;
 };
 
+/** Mesaja ozgu kalici hatalar: yalnizca o bildirim atlanir, kuyruk devam eder. */
+const HA_PERMANENT_CODES = new Set(['HA_BAD_REQUEST']);
+const TELEGRAM_PERMANENT_CODES = new Set(['TELEGRAM_BAD_REQUEST']);
+
+const UNEXPECTED_SEND_ERROR = 'Beklenmeyen gonderim hatasi';
+
+/**
+ * Kullaniciya gosterilecek hata metni. Yalnizca AppError mesajlari (sabit,
+ * token icermez) kullanilir; bilinmeyen hatalarda ham mesaj token/URL
+ * icerebilecegi icin sabit metin doner.
+ */
+function safeErrorMessage(err: unknown): string {
+  return err instanceof AppError ? err.message.slice(0, 300) : UNEXPECTED_SEND_ERROR;
+}
+
+function isPermanent(err: unknown, codes: Set<string>): boolean {
+  return err instanceof AppError && codes.has(err.code);
+}
+
 /**
  * Uretilmis ve henuz iletilmemis bildirimleri Home Assistant uzerinden
  * telefona gonderir.
@@ -30,47 +58,127 @@ export type ScanResult = {
  * Tasarim: uygulama-ici bildirim HER ZAMAN once olusur, HA yalnizca ek bir
  * CIKIS KANALIdir. HA kapali/erisilemez olsa da kullanici uyariyi uygulamada
  * gorur - bildirim kaybolmaz.
+ *
+ * Hata siniflari: mesaja ozgu kalici hata (HA 400) o bildirimi atlar ve
+ * kuyruk devam eder; kanal duzeyi hatada (yetki, ag, 5xx...) bu kullanici
+ * icin durulur. Bir kullanicidaki beklenmeyen hata digerlerini etkilemez.
  */
 export async function dispatchHomeAssistantNotifications(): Promise<number> {
   let sent = 0;
 
   for (const settings of listEnabledHaSettings()) {
-    if (!settings.notify_target) continue;
-
-    let token: string;
     try {
-      token = decryptSecret(settings.token_encrypted);
-    } catch (err) {
-      recordHaResult(settings.user_id, (err as Error).message);
-      continue;
-    }
+      if (!settings.notify_target) continue;
 
-    const pending = listUnsentToHa(settings.user_id);
-    if (pending.length === 0) continue;
-
-    let failed = false;
-    for (const notification of pending) {
+      let token: string;
       try {
-        await sendNotification(
-          settings.base_url,
-          token,
-          settings.notify_target,
-          notification.title,
-          notification.body ?? '',
-        );
-        markSentToHa(notification.id);
-        sent++;
-      } catch (err) {
-        // Hata kullaniciya ayarlar ekraninda gosterilir; token loglanmaz.
-        recordHaResult(settings.user_id, (err as Error).message.slice(0, 300));
-        // Bu kullanici icin kalan bildirimleri deneme - buyuk olasilikla
-        // hepsi ayni nedenle basarisiz olur.
-        failed = true;
-        break;
+        token = decryptSecret(settings.token_encrypted);
+      } catch {
+        recordHaResult(settings.user_id, "Home Assistant token'i cozulemedi; ayarlardan yeniden girin");
+        continue;
+      }
+
+      const pending = listUnsentToHa(settings.user_id);
+      if (pending.length === 0) continue;
+
+      let failed = false;
+      let skippedMessage: string | null = null;
+      for (const notification of pending) {
+        try {
+          await sendNotification(
+            settings.base_url,
+            token,
+            settings.notify_target,
+            notification.title,
+            notification.body ?? '',
+          );
+          markSentToHa(notification.id);
+          sent++;
+        } catch (err) {
+          if (isPermanent(err, HA_PERMANENT_CODES)) {
+            // Kalici reddedilen mesaj kuyrugu tikamasin: gonderilmis say, hatayi goster.
+            markSentToHa(notification.id);
+            skippedMessage = 'Bir bildirim Home Assistant tarafindan reddedildi ve atlandi';
+            continue;
+          }
+          // Hata kullaniciya ayarlar ekraninda gosterilir; token loglanmaz.
+          recordHaResult(settings.user_id, safeErrorMessage(err));
+          failed = true;
+          break;
+        }
+      }
+
+      if (!failed) recordHaResult(settings.user_id, skippedMessage);
+    } catch {
+      try {
+        recordHaResult(settings.user_id, UNEXPECTED_SEND_ERROR);
+      } catch {
+        // Hata kaydi da yazilamiyorsa diger kullanicilara devam edilir.
       }
     }
+  }
 
-    if (!failed) recordHaResult(settings.user_id, null);
+  return sent;
+}
+
+/**
+ * Iletilmemis bildirimleri Telegram botu ile gonderir. HA kanaliyla ayni
+ * mantik; yalnizca kanal etkinlestirildikten SONRA olusan bildirimler gider
+ * (gecmis birikim bir anda dokulmez). Token ne loga ne hata mesajina girer.
+ */
+export async function dispatchTelegramNotifications(): Promise<number> {
+  let sent = 0;
+
+  for (const settings of listEnabledTelegramSettings()) {
+    try {
+      if (!settings.enabled_at) continue;
+
+      let token: string;
+      try {
+        token = decryptSecret(settings.bot_token_encrypted);
+      } catch {
+        recordTelegramResult(
+          settings.user_id,
+          "Telegram bot token'i cozulemedi; ayarlardan yeniden girin",
+        );
+        continue;
+      }
+
+      const pending = listUnsentToTelegram(settings.user_id, settings.enabled_at);
+      if (pending.length === 0) continue;
+
+      let failed = false;
+      let skippedMessage: string | null = null;
+      for (const notification of pending) {
+        try {
+          await sendTelegramMessage(
+            token,
+            settings.chat_id,
+            notification.title,
+            notification.body ?? '',
+          );
+          markSentToTelegram(notification.id);
+          sent++;
+        } catch (err) {
+          if (isPermanent(err, TELEGRAM_PERMANENT_CODES)) {
+            markSentToTelegram(notification.id);
+            skippedMessage = 'Bir bildirim Telegram tarafindan reddedildi ve atlandi';
+            continue;
+          }
+          recordTelegramResult(settings.user_id, safeErrorMessage(err));
+          failed = true;
+          break;
+        }
+      }
+
+      if (!failed) recordTelegramResult(settings.user_id, skippedMessage);
+    } catch {
+      try {
+        recordTelegramResult(settings.user_id, UNEXPECTED_SEND_ERROR);
+      } catch {
+        // Hata kaydi da yazilamiyorsa diger kullanicilara devam edilir.
+      }
+    }
   }
 
   return sent;
@@ -145,12 +253,14 @@ export type ScheduledScanDeps = {
   scan: () => ScanResult;
   purgeTokens: () => number;
   dispatchHa: () => Promise<number>;
+  dispatchTelegram: () => Promise<number>;
 };
 
 const defaultDeps: ScheduledScanDeps = {
   scan: runDailyScan,
   purgeTokens: purgeExpiredTokens,
   dispatchHa: dispatchHomeAssistantNotifications,
+  dispatchTelegram: dispatchTelegramNotifications,
 };
 
 /**
@@ -162,7 +272,7 @@ const defaultDeps: ScheduledScanDeps = {
  * Log satirlarina yalnizca sayaclar girer; kullanici verisi girmez.
  */
 export async function runScheduledScan(deps: Partial<ScheduledScanDeps> = {}): Promise<void> {
-  const { scan, purgeTokens, dispatchHa } = { ...defaultDeps, ...deps };
+  const { scan, purgeTokens, dispatchHa, dispatchTelegram } = { ...defaultDeps, ...deps };
   const startedAt = Date.now();
   const at = new Date(startedAt).toISOString();
 
@@ -181,6 +291,20 @@ export async function runScheduledScan(deps: Partial<ScheduledScanDeps> = {}): P
       logger.warn({ event: 'daily_scan_ha', err }, 'Home Assistant gonderimi basarisiz');
     }
 
+    // Telegram HA'dan bagimsiz: bir kanalin hatasi digerini engellemez.
+    let telegramSent = 0;
+    let telegramError = false;
+    try {
+      telegramSent = await dispatchTelegram();
+    } catch (err) {
+      telegramError = true;
+      // Yalnizca hata adi loglanir; mesaj/URL token icerebilir.
+      logger.warn(
+        { event: 'daily_scan_telegram', errName: err instanceof Error ? err.name : 'unknown' },
+        'Telegram gonderimi basarisiz',
+      );
+    }
+
     const durationMs = Date.now() - startedAt;
     setLastScan({ at, ok: true, durationMs });
     logger.info(
@@ -195,6 +319,8 @@ export async function runScheduledScan(deps: Partial<ScheduledScanDeps> = {}): P
         closingAlerts: result.insights.closingAlerts,
         haSent,
         haError,
+        telegramSent,
+        telegramError,
         tokensPurged,
       },
       'gunluk tarama tamamlandi',

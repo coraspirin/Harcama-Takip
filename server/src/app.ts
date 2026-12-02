@@ -21,6 +21,7 @@ import { adminUsersRouter } from './routes/admin/users.ts';
 import { adminAuditLogRouter } from './routes/admin/auditLog.ts';
 import { matchingRouter } from './routes/matching.ts';
 import { homeAssistantRouter } from './routes/homeAssistant.ts';
+import { telegramRouter } from './routes/telegram.ts';
 import { dashboardRouter } from './routes/dashboard.ts';
 import { debtsRouter } from './routes/debts.ts';
 import { savingsRouter } from './routes/savings.ts';
@@ -99,6 +100,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use('/api/calendar', calendarRouter);
   app.use('/api/matching', matchingRouter);
   app.use('/api/settings/home-assistant', homeAssistantRouter);
+  app.use('/api/settings/telegram', telegramRouter);
 
   // Super admin uclari: yukaridaki veri route'larindan tamamen ayri bir grup.
   // requireSuperAdmin ile korunur ve hicbir finansal veriye dokunmaz.
