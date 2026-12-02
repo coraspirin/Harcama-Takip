@@ -5,15 +5,34 @@
   },
   "permissions": {
     "allow": [
-      "Bash(npm run *)",
+      "Bash(npm run lint*)",
+      "Bash(npm run typecheck*)",
+      "Bash(npm run build*)",
+      "Bash(npm run format:check*)",
       "Bash(npm test*)",
-      "Bash(npx *)",
+      "Bash(npx vitest*)",
+      "Bash(npx tsc --noEmit*)",
+      "Bash(npx eslint*)",
+      "Bash(npx prettier --check*)",
       "Bash(git status)",
-      "Bash(git diff*)"
+      "Bash(git diff)",
+      "Bash(git diff --stat)",
+      "Bash(git diff --cached)"
+    ],
+    "ask": [
+      "Bash(npm run deploy*)",
+      "Bash(bash scripts/deploy.sh*)"
     ],
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)",
+      "Read(./.deploy.env)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*.env)",
+      "Bash(git diff*--no-index*)",
+      "Bash(npx -c*)",
+      "Bash(npx --call*)",
       "Bash(git push*)",
       "Bash(rm -rf*)"
     ]

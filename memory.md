@@ -6,6 +6,8 @@ Biçim: `YYYY-MM-DD HH:MM | değişiklik özeti`
 
 ## Kayıtlar
 
+- 2026-12-02 21:50 | .claude/settings.json izinleri daraltildi: npm run * ve npx * joker kuralları kaldırılıp belirli komutlarla sınırlandı; deploy komutları onaya (ask) bağlandı; git diff --no-index, npx -c engellendi; .deploy.env ve tüm alt klasörlerdeki .env dosyaları okumaya kapatıldı.
+
 - 2026-12-02 21:47 | Telegram özelliği origin/main üzerine rebase edildi (origin/main zaten yerel main'in atası; rebase gerekmedi); sunucuya c7eca5c yüklendi (scripts/deploy.sh), migration 010_telegram uygulandı, container healthy, /api/health dış kontrol başarılı.
 
 - 2026-12-02 18:34 | Telegram bildirim kanalı: bot token AES-256-GCM ile şifreli, Chat ID, aktif/pasif; GET/PUT /api/settings/telegram, POST /test, DELETE; migration 010 (telegram_settings tablosu + notifications.sent_telegram_at); enabled_at sonrası oluşan bildirimler gönderilir; günlük 08:00 taramasında HA'dan bağımsız gönderim. Ayarlar'da "Bildirim kanalları" bölümü (HA + Telegram yan yana). Düzeltmeler: kalıcı hata alan mesaj atlanır, kuyruk tıkanmaz (HA + Telegram); kullanıcı izolasyonu; kanala özel decrypt mesajları; /test yalnız kayıtlı token + hedef ile kayıtlı ayarı işaretler; chat_id değişince enabled_at yenilenir; HA 400 -> HA_BAD_REQUEST; formatDateTime zone'suz UTC düzeltmesi; Kaldır sonrası form sıfırlama (HA + Telegram); Chat ID her kayıtta zorunlu. Lint hataları (telegramSettings.test.ts require-await, schedulerTelegram.test.ts body narrowing) test dosyalarında düzeltildi. Doğrulama: lint temiz, typecheck temiz, server 389/389, client 130/130.
