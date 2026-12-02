@@ -135,6 +135,63 @@ describe('TelegramBolumu', () => {
     expect(await screen.findByText('Gecersiz bot token formati')).toBeInTheDocument();
   });
 
+  it('yeni token + chatId botun kendi ID si: hata gosterilir, PUT ve POST atilmaz', async () => {
+    mockSettings(null);
+    const user = userEvent.setup();
+    render(<TelegramBolumu />);
+    await screen.findByText(/@BotFather/);
+    await user.type(tokenField(), TOKEN);
+    await user.type(chatField(), '123456789');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    expect(await screen.findByText(/Bu, botun kendi ID'si/)).toBeInTheDocument();
+    expect(put).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: /Test mesaji gonder/ }));
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('sunucu VALIDATION_ERROR/chatId doner: hata Chat ID alaninda gorunur', async () => {
+    mockSettings(SAVED);
+    put.mockRejectedValue(
+      new ApiError(400, 'VALIDATION_ERROR', 'Gecersiz Chat ID', [
+        { path: 'chatId', message: "Bu, botun kendi ID'si. Sunucu." },
+      ]),
+    );
+    const user = userEvent.setup();
+    render(<TelegramBolumu />);
+    await screen.findByText(/Bos birakirsaniz/);
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    expect(await screen.findByText("Bu, botun kendi ID'si. Sunucu.")).toBeInTheDocument();
+    expect(chatField()).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('Gecersiz Chat ID')).not.toBeInTheDocument();
+  });
+
+  it('farkli chatId ile normal kayit calisir', async () => {
+    mockSettings(null);
+    put.mockResolvedValue({ saved: true });
+    const user = userEvent.setup();
+    render(<TelegramBolumu />);
+    await screen.findByText(/@BotFather/);
+    await user.type(tokenField(), TOKEN);
+    await user.type(chatField(), '987654321');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(put.mock.calls[0]![1]).toEqual({ botToken: TOKEN, chatId: '987654321', enabled: false });
+    expect(await screen.findByText('Ayarlar kaydedildi.')).toBeInTheDocument();
+  });
+
+  it('Chat ID degisince alan hatasi kaybolur', async () => {
+    mockSettings(null);
+    const user = userEvent.setup();
+    render(<TelegramBolumu />);
+    await screen.findByText(/@BotFather/);
+    await user.type(tokenField(), TOKEN);
+    await user.type(chatField(), '123456789');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    expect(await screen.findByText(/Bu, botun kendi ID'si/)).toBeInTheDocument();
+    await user.type(chatField(), '0');
+    expect(screen.queryByText(/Bu, botun kendi ID'si/)).not.toBeInTheDocument();
+  });
+
   it('baglanti testi: testMessageSent=false -> bot kullanici adi gosterilir, chatId gonderilmez', async () => {
     mockSettings(null);
     post.mockResolvedValue({ botUsername: 'x_bot', testMessageSent: false });

@@ -160,6 +160,58 @@ test('PUT: gecersiz chatId 400; -100... ve @kanal_adi kabul', async () => {
   assert.equal(findTelegramSettings(userId('tg_put5'))!.chat_id, '@kanal_adi');
 });
 
+type DetailErr = { error: { code: string; details?: Array<{ path: string; message: string }> } };
+
+test('PUT: yeni token + chatId = botun kendi ID si -> 400 VALIDATION_ERROR, kayit olusmaz', async () => {
+  const c = await createUserAndLogin(server, 'tg_self1');
+  const r = await c.put<DetailErr>(P, { botToken: TOKEN, chatId: '123456789', enabled: false });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.error.code, 'VALIDATION_ERROR');
+  assert.equal(r.body.error.details?.[0]?.path, 'chatId');
+  assert.equal(findTelegramSettings(userId('tg_self1')), null);
+});
+
+test('PUT: token bos, kayitli token in bot id si = chatId -> 400', async () => {
+  const c = await createUserAndLogin(server, 'tg_self2');
+  await c.put(P, { botToken: TOKEN, chatId: '111111', enabled: false });
+  const r = await c.put<DetailErr>(P, { chatId: '123456789', enabled: false });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.error.code, 'VALIDATION_ERROR');
+  assert.equal(r.body.error.details?.[0]?.path, 'chatId');
+  assert.equal(findTelegramSettings(userId('tg_self2'))!.chat_id, '111111');
+});
+
+test('PUT/POST /test: negatif grup id (-botId) ve farkli id kabul edilir', async () => {
+  const c = await createUserAndLogin(server, 'tg_self3');
+  assert.equal((await c.put(P, { botToken: TOKEN, chatId: '-123456789', enabled: false })).status, 200);
+  assert.equal((await c.put(P, { botToken: TOKEN, chatId: '555555', enabled: false })).status, 200);
+  const t = await c.post(`${P}/test`, { botToken: TOKEN, chatId: '-123456789' });
+  assert.equal(t.status, 200);
+});
+
+test('POST /test: chatId = botun kendi ID si -> 400 ve Telegram a istek gitmez', async () => {
+  const c = await createUserAndLogin(server, 'tg_self4');
+  const r = await c.post<DetailErr>(`${P}/test`, { botToken: TOKEN, chatId: '123456789' });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.error.code, 'VALIDATION_ERROR');
+  assert.equal(r.body.error.details?.[0]?.path, 'chatId');
+  assert.equal(tgCalls.length, 0);
+});
+
+test('POST /test: 403 mesaji yonlendirici metin icerir, token icermez', async () => {
+  const c = await createUserAndLogin(server, 'tg_403');
+  tgHandler = () =>
+    json(403, { ok: false, error_code: 403, description: `Forbidden ${TOKEN}` });
+  const r = await c.post<Err>(`${P}/test`, { botToken: TOKEN, chatId: '123456' });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.error.code, 'TELEGRAM_FORBIDDEN');
+  assert.equal(
+    r.body.error.message,
+    "Bot bu sohbete mesaj gonderemiyor. Botu Telegram'da /start ile baslattiginizdan ve Chat ID'nin size ait oldugundan emin olun.",
+  );
+  assert.ok(!JSON.stringify(r.body).includes('A'.repeat(35)));
+});
+
 test('PUT: enabled_at yalnizca kapali->acik gecisinde ayarlanir', async () => {
   const c = await createUserAndLogin(server, 'tg_put6');
   const id = userId('tg_put6');

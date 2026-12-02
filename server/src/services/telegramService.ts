@@ -21,6 +21,23 @@ export function assertBotTokenFormat(token: string): void {
   if (!BOT_TOKEN_REGEX.test(token)) throw badRequest('Gecersiz bot token formati');
 }
 
+/**
+ * Chat ID botun kendi ID'siyse (token'in `:` oncesi kisim) 400 firlatir.
+ * Grup/kanal ID'leri (basinda `-`) ve @kullanici bicimleri etkilenmez.
+ */
+export function assertChatIsNotBot(token: string, chatId: string): void {
+  const botId = token.split(':')[0];
+  if (botId && /^\d+$/.test(chatId) && chatId === botId) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Gecersiz Chat ID', [
+      {
+        path: 'chatId',
+        message:
+          "Bu, botun kendi ID'si. Kendi Chat ID'nizi girin (@userinfobot ile ogrenebilirsiniz).",
+      },
+    ]);
+  }
+}
+
 type TelegramResponse = {
   ok?: boolean;
   description?: string;
@@ -36,7 +53,11 @@ function mapTelegramError(status: number, description: string): AppError {
     return new AppError(400, 'TELEGRAM_UNAUTHORIZED', 'Bot token gecersiz');
   }
   if (status === 403) {
-    return new AppError(400, 'TELEGRAM_FORBIDDEN', 'Bot bu sohbete mesaj gonderemiyor');
+    return new AppError(
+      400,
+      'TELEGRAM_FORBIDDEN',
+      "Bot bu sohbete mesaj gonderemiyor. Botu Telegram'da /start ile baslattiginizdan ve Chat ID'nin size ait oldugundan emin olun.",
+    );
   }
   if (status === 400) {
     if (desc.includes('chat not found')) {

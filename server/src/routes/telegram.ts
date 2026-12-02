@@ -13,6 +13,7 @@ import {
 import { decryptSecret, encryptSecret, maskSecret } from '../services/cryptoService.ts';
 import {
   assertBotTokenFormat,
+  assertChatIsNotBot,
   getBotInfo,
   sendTelegramMessage,
 } from '../services/telegramService.ts';
@@ -75,8 +76,16 @@ telegramRouter.put(
     let botTokenEncrypted: string;
     if (input.botToken && input.botToken.length > 0) {
       assertBotTokenFormat(input.botToken);
+      assertChatIsNotBot(input.botToken, input.chatId);
       botTokenEncrypted = encryptSecret(input.botToken);
     } else if (existing) {
+      let savedToken: string | null = null;
+      try {
+        savedToken = decryptSecret(existing.bot_token_encrypted);
+      } catch {
+        // Cozulemeyen token: bu kontrol atlanir, kayit mevcut sifreli token ile yapilir.
+      }
+      if (savedToken) assertChatIsNotBot(savedToken, input.chatId);
       botTokenEncrypted = existing.bot_token_encrypted;
     } else {
       throw badRequest("Ilk kayitta bot token'i zorunlu");
@@ -117,6 +126,7 @@ telegramRouter.post(
       throw badRequest("Bot token'i gerekli");
     }
     assertBotTokenFormat(token);
+    if (input.chatId) assertChatIsNotBot(token, input.chatId);
 
     const bot = await getBotInfo(token);
 

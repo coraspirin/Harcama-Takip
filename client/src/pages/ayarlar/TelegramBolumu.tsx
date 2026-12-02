@@ -28,6 +28,24 @@ const telegramService = {
   remove: () => api.delete<{ deleted: boolean }>('/api/settings/telegram'),
 };
 
+const BOT_ID_ERROR =
+  "Bu, botun kendi ID'si. Kendi Chat ID'nizi girin (@userinfobot ile ogrenebilirsiniz).";
+
+// Yeni token yazildiysa botun ID'sini (':' oncesi) dondurur; aksi halde null
+function botIdOf(token: string): string | null {
+  const t = token.trim();
+  if (!t || !t.includes(':')) return null;
+  return t.split(':')[0]!.trim() || null;
+}
+
+function errorMessage(err: unknown, fallback: string): { message: string; chatId?: string } {
+  if (err instanceof ApiError) {
+    const chatId = err.fieldErrors.chatId;
+    return { message: err.message, ...(chatId ? { chatId } : {}) };
+  }
+  return { message: fallback };
+}
+
 export default function TelegramBolumu() {
   const settings = useAsync(() => telegramService.get(), []);
 
@@ -55,11 +73,29 @@ export default function TelegramBolumu() {
     setNotice(null);
   }
 
+  function isOwnBotId(id: string): boolean {
+    const botId = botIdOf(botToken);
+    return botId !== null && id === botId;
+  }
+
+  function applyError(err: unknown, fallback: string) {
+    const { message, chatId: fieldMsg } = errorMessage(err, fallback);
+    if (fieldMsg) {
+      setChatIdError(fieldMsg);
+    } else {
+      setError(message);
+    }
+  }
+
   async function handleTest(withMessage: boolean) {
     resetMessages();
     const trimmedChatId = chatId.trim();
     if (withMessage && !trimmedChatId) {
       setChatIdError('Test mesaji icin Chat ID girin');
+      return;
+    }
+    if (withMessage && isOwnBotId(trimmedChatId)) {
+      setChatIdError(BOT_ID_ERROR);
       return;
     }
     setBusy(true);
@@ -74,7 +110,7 @@ export default function TelegramBolumu() {
           : `Baglanti basarili: @${res.botUsername}`,
       );
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Baglanti kurulamadi');
+      applyError(err, 'Baglanti kurulamadi');
     } finally {
       setBusy(false);
     }
@@ -85,6 +121,10 @@ export default function TelegramBolumu() {
     const trimmedChatId = chatId.trim();
     if (!trimmedChatId) {
       setChatIdError('Chat ID gerekli');
+      return;
+    }
+    if (isOwnBotId(trimmedChatId)) {
+      setChatIdError(BOT_ID_ERROR);
       return;
     }
     setBusy(true);
@@ -98,7 +138,7 @@ export default function TelegramBolumu() {
       setNotice('Ayarlar kaydedildi.');
       await settings.reload();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Kaydedilemedi');
+      applyError(err, 'Kaydedilemedi');
     } finally {
       setBusy(false);
     }
@@ -149,11 +189,14 @@ export default function TelegramBolumu() {
         <TextField
           label="Chat ID"
           value={chatId}
-          onChange={(e) => setChatId(e.target.value)}
+          onChange={(e) => {
+            setChatId(e.target.value);
+            setChatIdError(undefined);
+          }}
           placeholder="123456789"
           autoComplete="off"
           error={chatIdError}
-          hint="Botunuza once /start yazin; ardindan @userinfobot ile kendi Chat ID'nizi ogrenin. Grup icin eksi (-) ile baslayan ID kullanilir."
+          hint="Once botunuza Telegram'da /start yazin. Kendi Chat ID'nizi @userinfobot'tan ogrenin (botun ID'si degil). Grup icin eksi (-) ile baslayan ID kullanilir."
         />
 
         <div className="flex flex-wrap gap-2">
