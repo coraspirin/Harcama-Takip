@@ -6,6 +6,8 @@ Biçim: `YYYY-MM-DD HH:MM | değişiklik özeti`
 
 ## Kayıtlar
 
+- 2026-12-02 23:34 | Sunucuya 59e121e yuklendi (scripts/deploy.sh), container healthy.
+
 - 2026-12-02 22:13 | Telegram Chat ID iyilestirmesi: botun kendi ID'si Chat ID olarak girilirse sunucu (PUT/test, assertChatIsNotBot) ve istemci alan hatasi verir; 403 mesaji /start ve Chat ID yonlendirmesiyle aciklayici hale getirildi; Chat ID ipucu metni guncellendi.
 
 - 2026-12-02 21:50 | .claude/settings.json izinleri daraltildi: npm run * ve npx * joker kuralları kaldırılıp belirli komutlarla sınırlandı; deploy komutları onaya (ask) bağlandı; git diff --no-index, npx -c engellendi; .deploy.env ve tüm alt klasörlerdeki .env dosyaları okumaya kapatıldı.
