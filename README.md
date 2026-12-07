@@ -260,7 +260,11 @@ HTTPS gerektirir (`localhost` istisna).
 
 **Home Assistant** — Ayarlar → Home Assistant bölümünden sunucu adresi, uzun
 ömürlü erişim token'ı ve bildirim hedefi tanımlanır; "Test bildirimi gönder" ile
-doğrulanır. Açıkken günlük tarama, yaklaşan ödeme uyarılarını telefona da
-gönderir. Kapalı veya erişilemez olsa da uyarılar uygulama içindeki bildirim
+doğrulanır. Açıkken günlük tarama (08:00), yaklaşan ödeme uyarılarını telefona da
+gönderir; gönderilemeyenler 09:00–20:00 arası saatlik yeniden denenir ve bugün
+ödenmemiş kayıtlar için 21:00'de bir akşam hatırlatması gider. Geri sayımdan
+yalnızca "bugün" uyarısı dış kanala gider; "N gün sonra" uyarıları uygulama
+içinde kalır. Gecikmiş kayıtlar sabah uyarısıyla dış kanala gitmeye devam eder;
+21:00 hatırlatması yalnızca bugün vadeli, ödenmemiş kayıtlara gider. Kapalı veya erişilemez olsa da uyarılar uygulama içindeki bildirim
 zilinde görünmeye devam eder. Sunucu adresi değiştirilirse güvenlik gereği
 erişim token'ı yeniden girilmelidir (kayıtlı token yalnızca aynı adrese gönderilir).

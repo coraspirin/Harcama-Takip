@@ -1,5 +1,5 @@
 import { getDb } from '../db/connection.ts';
-import { addMonths, todayIso, toYearMonth } from '../lib/date.ts';
+import { addMonths, todayIso, toYearMonth, type IsoDate } from '../lib/date.ts';
 import { splitInstallments } from '../lib/money.ts';
 import { badRequest, conflict, notFound } from '../lib/errors.ts';
 import { deleteTransaction, insertTransaction } from '../db/transactions.ts';
@@ -95,9 +95,10 @@ export function generateBillOccurrences(
   period: BillPeriod,
   estimatedAmountKurus: number | null,
   endMonth: string | null = null,
+  today: IsoDate = todayIso(),
 ): number {
   const step = PERIOD_MONTHS[period];
-  const horizon = addMonths(todayIso(), BILL_HORIZON_MONTHS);
+  const horizon = addMonths(today, BILL_HORIZON_MONTHS);
 
   const last = lastOccurrenceDate(userId, itemId);
   let cursor = startDate;
@@ -120,7 +121,7 @@ export function generateBillOccurrences(
 }
 
 /** Tum aktif faturalarin vade ufkunu tazeler (zamanlanmis gorevden cagrilir). */
-export function extendAllBillHorizons(): number {
+export function extendAllBillHorizons(today: IsoDate = todayIso()): number {
   let total = 0;
   for (const bill of listActiveBills()) {
     if (bill.period === null) continue;
@@ -131,6 +132,7 @@ export function extendAllBillHorizons(): number {
       bill.period,
       bill.amount_kurus,
       bill.end_month,
+      today,
     );
   }
   return total;

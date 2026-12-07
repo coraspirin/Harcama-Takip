@@ -6,6 +6,8 @@ Biçim: `YYYY-MM-DD HH:MM | değişiklik özeti`
 
 ## Kayıtlar
 
+- 2026-12-07 09:10 | Bildirimler: Telegram/HA'ya geri sayımdan yalnızca bugün vadeli uyarı gidiyor; 09-20 saatlik gönderim retry'ı; 21:00 ödenmemiş bugün vadeliler için akşam hatırlatması; dispatch single-flight.
+
 - 2026-12-02 23:34 | Sunucuya 59e121e yuklendi (scripts/deploy.sh), container healthy.
 
 - 2026-12-02 22:13 | Telegram Chat ID iyilestirmesi: botun kendi ID'si Chat ID olarak girilirse sunucu (PUT/test, assertChatIsNotBot) ve istemci alan hatasi verir; 403 mesaji /start ve Chat ID yonlendirmesiyle aciklayici hale getirildi; Chat ID ipucu metni guncellendi.

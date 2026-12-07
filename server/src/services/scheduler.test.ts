@@ -78,7 +78,8 @@ test('tarama hatasi: error satiri, ok:false, firlatmaz', async () => {
   assert.equal(error.mock.callCount(), 1);
   const [fields] = error.mock.calls[0]?.arguments as unknown as [Fields];
   assert.equal(fields.event, 'daily_scan');
-  assert.ok(fields.err instanceof Error);
+  assert.equal(fields.errName, 'Error');
+  assert.equal('err' in fields, false, 'ham hata nesnesi loglanmaz');
   assert.equal(info.mock.callCount(), 0);
   assert.equal(getLastScan()?.ok, false);
 });
