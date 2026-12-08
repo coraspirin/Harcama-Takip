@@ -230,13 +230,13 @@ test('runScheduledDispatch: HA firlatsa da Telegram cagrilir, reject etmez, setL
   const calls: string[] = [];
   await assert.doesNotReject(
     runScheduledDispatch({
-      dispatchHa: async () => {
+      dispatchHa: () => {
         calls.push('ha');
-        throw new Error('ha down');
+        return Promise.reject(new Error('ha down'));
       },
-      dispatchTelegram: async () => {
+      dispatchTelegram: () => {
         calls.push('tg');
-        return 0;
+        return Promise.resolve(0);
       },
     }),
   );
@@ -248,19 +248,19 @@ test('runScheduledDispatch: HA firlatsa da Telegram cagrilir, reject etmez, setL
 test('runScheduledDispatch: Telegram firlatsa da reject etmez; ikisi de firlatsa da', async () => {
   await assert.doesNotReject(
     runScheduledDispatch({
-      dispatchHa: async () => 1,
-      dispatchTelegram: async () => {
-        throw new Error('tg down');
+      dispatchHa: () => Promise.resolve(1),
+      dispatchTelegram: () => {
+        return Promise.reject(new Error('tg down'));
       },
     }),
   );
   await assert.doesNotReject(
     runScheduledDispatch({
-      dispatchHa: async () => {
-        throw new Error('a');
+      dispatchHa: () => {
+        return Promise.reject(new Error('a'));
       },
-      dispatchTelegram: async () => {
-        throw new Error('b');
+      dispatchTelegram: () => {
+        return Promise.reject(new Error('b'));
       },
     }),
   );
@@ -274,13 +274,13 @@ test('runScheduledEvening: eveningScan firlatsa da iki dispatch cagrilir', async
         calls.push('scan');
         throw new Error('scan fail');
       },
-      dispatchHa: async () => {
+      dispatchHa: () => {
         calls.push('ha');
-        return 0;
+        return Promise.resolve(0);
       },
-      dispatchTelegram: async () => {
+      dispatchTelegram: () => {
         calls.push('tg');
-        return 0;
+        return Promise.resolve(0);
       },
     }),
   );
@@ -297,15 +297,15 @@ test('runScheduledEvening: sira scan -> HA -> Telegram, ayni today, HA hatasi Te
         days.push(d);
         return 0;
       },
-      dispatchHa: async (d) => {
+      dispatchHa: (d) => {
         calls.push('ha');
         days.push(d);
-        throw new Error('ha down');
+        return Promise.reject(new Error('ha down'));
       },
-      dispatchTelegram: async (d) => {
+      dispatchTelegram: (d) => {
         calls.push('tg');
         days.push(d);
-        return 0;
+        return Promise.resolve(0);
       },
     }),
   );
@@ -327,13 +327,13 @@ test('runScheduledScan: scan, dispatchHa ve dispatchTelegram ayni today ile cagr
       };
     },
     purgeTokens: () => 0,
-    dispatchHa: async (d) => {
+    dispatchHa: (d) => {
       days.push(d);
-      return 0;
+      return Promise.resolve(0);
     },
-    dispatchTelegram: async (d) => {
+    dispatchTelegram: (d) => {
       days.push(d);
-      return 0;
+      return Promise.resolve(0);
     },
   });
   assert.equal(days.length, 3);
@@ -382,9 +382,9 @@ test('serialize: ikinci cagri birincisi bitmeden baslamaz; hata zinciri kilitlem
     events.push('1:end');
     throw new Error('ilk hata');
   });
-  const second = serialize(async () => {
+  const second = serialize(() => {
     events.push('2:start');
-    return 'ok';
+    return Promise.resolve('ok');
   });
 
   await new Promise((r) => setImmediate(r));

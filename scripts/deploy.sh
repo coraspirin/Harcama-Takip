@@ -108,7 +108,9 @@ else
     log "[dry-run] Calistirilacak: npm run lint && npm run typecheck && npm test"
   else
     log "Yerel dogrulama: lint, typecheck, test..."
-    npm run lint && npm run typecheck && npm test
+    npm run lint || die "Yerel dogrulama basarisiz: lint"
+    npm run typecheck || die "Yerel dogrulama basarisiz: typecheck"
+    npm test || die "Yerel dogrulama basarisiz: test"
   fi
 fi
 
