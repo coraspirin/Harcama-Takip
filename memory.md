@@ -6,6 +6,8 @@ Biçim: `YYYY-MM-DD HH:MM | değişiklik özeti`
 
 ## Kayıtlar
 
+- 2026-12-08 09:05 | Sunucuya 3d941d4 yuklendi (scripts/deploy.sh), container healthy.
+
 - 2026-12-07 09:10 | Bildirimler: Telegram/HA'ya geri sayımdan yalnızca bugün vadeli uyarı gidiyor; 09-20 saatlik gönderim retry'ı; 21:00 ödenmemiş bugün vadeliler için akşam hatırlatması; dispatch single-flight.
 
 - 2026-12-02 23:34 | Sunucuya 59e121e yuklendi (scripts/deploy.sh), container healthy.
